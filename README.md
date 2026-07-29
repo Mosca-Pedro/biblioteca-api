@@ -2,6 +2,13 @@
 
 API REST para gerenciamento de uma biblioteca: cadastro de livros, usuários e controle de empréstimos/devoluções.
 
+## API em produção
+
+🔗 URL base: `https://biblioteca-api-4xks.onrender.com`
+📄 Documentação interativa (Swagger): `https://biblioteca-api-4xks.onrender.com/swagger-ui.html`
+
+**Atenção:** o plano gratuito do Render "dorme" após 15 minutos de inatividade — o primeiro acesso depois disso pode demorar de 30 a 90 segundos.
+
 ## O que o sistema faz
 
 - Cadastra e consulta livros (com controle de exemplares disponíveis)
@@ -17,16 +24,15 @@ Java 17 · Spring Boot 3 · Spring Data JPA · Spring Security (JWT) · MySQL ·
 
 ## Estrutura de pacotes
 
-```
+
 model        → entidades JPA (Livro, Usuario, Emprestimo)
 repository   → interfaces de acesso a dados
 service      → regras de negócio
 controller   → endpoints REST
 security     → JWT (geração, validação, filtro)
-config       → configuração do Spring Security
+config       → configuração do Spring Security e do Swagger
 dto          → objetos de entrada da API
 exception    → tratamento global de erros
-```
 
 ## Regras de negócio principais
 
@@ -56,17 +62,21 @@ Todas as rotas autenticadas exigem o header `Authorization: Bearer <token>`.
 
 ## Como rodar localmente
 
-1. Suba um MySQL local (ou use Docker: `docker run -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=biblioteca -p 3306:3306 mysql:8`)
-2. Copie `.env.example` para `.env` e preencha as variáveis
-3. Exporte as variáveis no terminal (ou configure na sua IDE) e rode:
-   ```
-   mvn spring-boot:run
-   ```
-4. Acesse a documentação interativa em `http://localhost:8080/swagger-ui.html`
+1. Suba um MySQL local (instalado direto ou via Docker)
+2. Crie um banco chamado `biblioteca`
+3. Configure as variáveis de ambiente na sua IDE: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (veja `.env.example`)
+4. Rode a classe `BibliotecaApplication`
+5. Acesse a documentação interativa em `http://localhost:8080/swagger-ui.html`
 
 ## Deploy (gratuito)
 
-- **Banco MySQL**: Clever Cloud (plano DEV gratuito)
-- **API**: Render, usando o `Dockerfile` incluso no projeto — conecte o repositório do GitHub e configure as variáveis de ambiente (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`) no painel do Render
+- **Banco MySQL**: [Aiven](https://aiven.io) — plano gratuito, sem cartão de crédito, 1GB de armazenamento. Exige conexão SSL (modo `REQUIRED`)
+- **API**: [Render](https://render.com) — plano gratuito, usando o `Dockerfile` incluso no projeto. Conecta direto no repositório do GitHub e faz redeploy automático a cada push na branch `main`
 
-O plano gratuito do Render "dorme" após 15 minutos sem uso — o primeiro acesso depois disso pode levar de 30 a 90 segundos.
+Variáveis de ambiente configuradas no painel do Render: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`.
+
+## Bugs encontrados e corrigidos durante os testes
+
+- **Rotas de segurança não pegavam o caminho exato** (`/livros` sem sufixo) — os `requestMatchers` usavam só `/livros/**`, que não cobre o path exato sem barra. Corrigido incluindo `/livros` e `/livros/**` em cada regra.
+- **Restrição de método HTTP não funcionava** — os matchers usavam `"POST"`, `"GET"` etc. como texto (`String`), que o Spring Security interpreta como *padrões de URL*, não como filtro de verbo HTTP. Isso fazia a regra de ADMIN ser ignorada para qualquer método. Corrigido usando o tipo `HttpMethod` (`HttpMethod.POST`, `HttpMethod.GET` etc.) do pacote `org.springframework.http`.
+- **Swagger não reconhecia autenticação JWT** — faltava um bean `OpenAPI` configurando o esquema de segurança `bearerAuth`. Adicionado em `config/OpenApiConfig.java`, o que fez o botão "Authorize" aparecer na interface.
